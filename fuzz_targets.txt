@@ -17,3 +17,4 @@ xml xml.py
 zipfile zipfile.py
 zipfile-hypothesis zipfile_hypothesis.py
 zoneinfo zoneinfo.py
+zstd zstd.py
