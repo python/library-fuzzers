@@ -496,7 +496,9 @@ def _fuzz_compress_roundtrip(data: bytes) -> None:
             frame_started = True
 
             if fmode == mode_flush_frame:
-                d_arg = None if (dict_is_prefix and frame_index > 0) else decomp_dict_arg
+                d_arg = (
+                    None if (dict_is_prefix and frame_index > 0) else decomp_dict_arg
+                )
                 _verify_frame(
                     b"".join(frame_comp_parts),
                     b"".join(frame_plain_parts),
@@ -515,7 +517,9 @@ def _fuzz_compress_roundtrip(data: bytes) -> None:
             except ValueError:
                 pass
             else:
-                raise AssertionError("expected ValueError for mid-frame set_pledged_input_size")
+                raise AssertionError(
+                    "expected ValueError for mid-frame set_pledged_input_size"
+                )
         else:
             cmode_sel = (op_kind >> 3) % 3
             if cmode_sel == 0:
@@ -549,7 +553,9 @@ def _fuzz_compress_roundtrip(data: bytes) -> None:
             frame_started = True
 
             if cmode == mode_flush_frame:
-                d_arg = None if (dict_is_prefix and frame_index > 0) else decomp_dict_arg
+                d_arg = (
+                    None if (dict_is_prefix and frame_index > 0) else decomp_dict_arg
+                )
                 _verify_frame(
                     b"".join(frame_comp_parts),
                     b"".join(frame_plain_parts),
