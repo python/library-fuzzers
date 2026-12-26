@@ -19,6 +19,7 @@ MAX_DICT_STEPS = 64
 
 MAX_COMPRESS_INPUT_SIZE = 0x4000
 MAX_COMPRESS_STEPS = 32
+ZSTD_DICT_MAGIC = b"\x37\xa4\x30\xec"
 
 
 def _decode_max_length(code: int) -> int:
@@ -407,6 +408,7 @@ def _fuzz_compress_roundtrip(data: bytes) -> None:
     comp_dict_arg: object = None
     decomp_dict_arg: object = None
     dict_is_prefix = False
+    late_dict_error_possible = False
 
     if use_dict:
         try:
@@ -420,6 +422,8 @@ def _fuzz_compress_roundtrip(data: bytes) -> None:
         elif dmode == 2:
             comp_dict_arg = zd.as_undigested_dict
             decomp_dict_arg = zd
+            # Undigested dicts with the zstd magic are parsed on first compress/flush.
+            late_dict_error_possible = dict_buf.startswith(ZSTD_DICT_MAGIC)
         else:
             comp_dict_arg = zd.as_prefix
             decomp_dict_arg = zd.as_prefix
@@ -481,6 +485,9 @@ def _fuzz_compress_roundtrip(data: bytes) -> None:
             try:
                 out = comp.flush(fmode)
             except zstd.ZstdError:
+                if late_dict_error_possible:
+                    assert comp.last_mode == mode_flush_frame
+                    return
                 if not pledge_mismatch_possible:
                     raise
                 assert comp.last_mode == mode_flush_frame
@@ -491,6 +498,7 @@ def _fuzz_compress_roundtrip(data: bytes) -> None:
                 frame_index += 1
                 continue
 
+            late_dict_error_possible = False
             assert comp.last_mode == fmode
             frame_comp_parts.append(out)
             frame_started = True
@@ -537,6 +545,9 @@ def _fuzz_compress_roundtrip(data: bytes) -> None:
             try:
                 out = comp.compress(chunk, cmode)
             except zstd.ZstdError:
+                if late_dict_error_possible:
+                    assert comp.last_mode == mode_flush_frame
+                    return
                 if not pledge_mismatch_possible:
                     raise
                 assert comp.last_mode == mode_flush_frame
@@ -547,6 +558,7 @@ def _fuzz_compress_roundtrip(data: bytes) -> None:
                 frame_index += 1
                 continue
 
+            late_dict_error_possible = False
             assert comp.last_mode == cmode
             frame_plain_parts.append(chunk)
             frame_comp_parts.append(out)
@@ -574,6 +586,9 @@ def _fuzz_compress_roundtrip(data: bytes) -> None:
         try:
             out = comp.compress(tail, mode_flush_frame)
         except zstd.ZstdError:
+            if late_dict_error_possible:
+                assert comp.last_mode == mode_flush_frame
+                return
             if not pledge_mismatch_possible:
                 raise
         else:
